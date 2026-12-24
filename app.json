@@ -3,13 +3,14 @@
     "name": "ShadowFighters",
     "slug": "ShadowFighters",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "landscape",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "package": "com.ashoss.team.shadowfighters",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -19,6 +20,12 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "262e3cbc-6287-427b-a4bb-451e96f3b90b"
+      }
+    },
+    "owner": "ashoss-team"
   }
 }
