@@ -12,7 +12,7 @@ function Fighter({ position, rotation = [0, 0, 0], primary, glow, enemy = false,
   useArenaFrame(root, (g, state) => {
     const t = state.clock.elapsedTime;
     g.position.x = position[0] + (enemy ? 0 : playerOffset);
-    g.position.y = Math.sin(t * 2.2) * 0.035;
+    g.position.y = action === 'jump' && !enemy ? .28 + Math.abs(Math.sin(t * 5.5)) * .42 : Math.sin(t * 2.2) * 0.035;
     g.rotation.y = rotation[1] + (action === 'attack' && !enemy ? -0.18 : 0) + Math.sin(t * .55) * .025;
     if (torso.current) {
       torso.current.rotation.x = action === 'block' && !enemy ? -.24 : action === 'special' && !enemy ? -.32 : 0;
