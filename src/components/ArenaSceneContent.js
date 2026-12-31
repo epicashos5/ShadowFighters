@@ -19,10 +19,10 @@ function Fighter({ position, rotation = [0, 0, 0], primary, glow, enemy = false,
       torso.current.rotation.z = action === 'attack' && !enemy ? -.22 : 0;
     }
     if (head.current) head.current.rotation.x = action === 'block' && !enemy ? -.12 : Math.sin(t * 1.1) * .025;
-    if (leftArm.current) leftArm.current.rotation.x = action === 'block' && !enemy ? -1.8 : action === 'special' && !enemy ? -.9 : Math.sin(t * 1.4) * .045;
-    if (rightArm.current) rightArm.current.rotation.x = action === 'attack' && !enemy ? -2.0 : action === 'block' && !enemy ? -1.8 : action === 'special' && !enemy ? -1.4 : Math.sin(t * 1.4 + 1) * .045;
-    if (leftLeg.current) leftLeg.current.rotation.x = action === 'attack' && !enemy ? -.55 : 0;
-    if (rightLeg.current) rightLeg.current.rotation.x = action === 'attack' && !enemy ? .35 : 0;
+    if (leftArm.current) leftArm.current.rotation.x = action === 'block' && !enemy ? -1.8 : action === 'special' && !enemy ? -.9 : action === 'walk' && !enemy ? Math.sin(t * 8) * .55 : Math.sin(t * 1.4) * .045;
+    if (rightArm.current) rightArm.current.rotation.x = action === 'attack' && !enemy ? -2.0 : action === 'block' && !enemy ? -1.8 : action === 'special' && !enemy ? -1.4 : action === 'walk' && !enemy ? -Math.sin(t * 8) * .55 : Math.sin(t * 1.4 + 1) * .045;
+    if (leftLeg.current) leftLeg.current.rotation.x = action === 'attack' && !enemy ? -.55 : action === 'walk' && !enemy ? Math.sin(t * 8) * .65 : 0;
+    if (rightLeg.current) rightLeg.current.rotation.x = action === 'attack' && !enemy ? .35 : action === 'walk' && !enemy ? -Math.sin(t * 8) * .65 : 0;
   });
   const armor = <meshStandardMaterial color={primary} metalness={.82} roughness={.22} emissive={glow} emissiveIntensity={.22} />;
   return <group ref={root} position={position} rotation={rotation} scale={enemy ? 1.06 : 1}>
