@@ -7,4 +7,11 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*'],
   },
+  {
+    // React Three Fiber uses custom JSX props (position, args, attach, etc.)
+    // that react/no-unknown-property incorrectly flags.
+    rules: {
+      'react/no-unknown-property': 'off',
+    },
+  },
 ]);
