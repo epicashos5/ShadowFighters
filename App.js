@@ -1,130 +1,62 @@
-import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { SafeAreaView, ScrollView, View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { fighters, starterIds } from './src/data/fighters';
+
+const C = { bg:'#080b16', panel:'#11182a', panel2:'#172139', line:'#293653', gold:'#f3bd58', red:'#ed5267', cyan:'#54d9ef', muted:'#8996b2', white:'#f4f6ff', green:'#6ed6a1' };
+const modes = [{id:'quick',title:'قتال سريع',sub:'ادخل الحلبة فوراً',icon:'⚔️'},{id:'story',title:'طور القصة',sub:'اكشف سر توأم الظلال',icon:'📜'},{id:'tournament',title:'البطولات',sub:'قاتل حتى التتويج',icon:'🏆'}];
+const rarityLabel={starter:'أساسي',common:'عادي',rare:'نادر',epic:'ملحمي',legendary:'أسطوري',boss:'زعيم نهائي'};
+
+function Action({label,onPress,kind='primary',small=false,disabled=false}) {
+  return <Pressable disabled={disabled} onPress={onPress} style={[s.action,kind==='secondary'&&s.secondary,kind==='danger'&&s.danger,small&&s.small,disabled&&s.disabled]}><Text style={s.actionText}>{label}</Text></Pressable>;
+}
+function Panel({children,style}) { return <View style={[s.panel,style]}>{children}</View>; }
 
 export default function App() {
-  const [hp, setHp] = useState(100);
-  const [enemy, setEnemy] = useState(100);
-  const [position, setPosition] = useState(0);
-  const [message, setMessage] = useState('استعد للقتال!');
-  const [round, setRound] = useState(1);
+  const {width}=useWindowDimensions();
+  const compact=width<760;
+  const [screen,setScreen]=useState('home');
+  const [mode,setMode]=useState('quick');
+  const [selected,setSelected]=useState(starterIds);
+  const [active,setActive]=useState(0);
+  const [hp,setHp]=useState(100);
+  const [enemyHp,setEnemyHp]=useState(100);
+  const [energy,setEnergy]=useState(35);
+  const [round,setRound]=useState(1);
+  const [message,setMessage]=useState('المعركة تنتظر أمرك. اختر حركتك!');
+  const [enemyName,setEnemyName]=useState('حارس الظلال');
+  const [wins,setWins]=useState(0);
+  const [filter,setFilter]=useState('all');
+  const chosen=fighters.filter(f=>selected.includes(f.id));
+  const current=chosen[active]||fighters[0];
+  const roster=useMemo(()=>fighters.filter(f=>filter==='all'||(filter==='human'&&f.kind==='human')||(filter==='monster'&&f.kind==='monster')||(filter==='owned'&&starterIds.includes(f.id))),[filter]);
+  const ended=hp<=0||enemyHp<=0;
+  const begin=(m)=>{setMode(m);setScreen(m==='quick'?'fight':m==='story'?'story':'tournament');setHp(100);setEnemyHp(100);setEnergy(35);setMessage('بدأت المواجهة!');setEnemyName(m==='story'?'توأم الظلال – الأول':m==='tournament'?'مقاتل البطولة':'حارس الظلال');};
+  const attack=()=>{if(ended)return;const damage=12+Math.floor(current.power/12);setEnemyHp(v=>Math.max(0,v-damage));setEnergy(v=>Math.min(100,v+12));setMessage(current.name+' نفّذ '+current.skill+'! ألحقت '+damage+' ضرراً.');};
+  const defend=()=>{if(ended)return;setHp(v=>Math.min(100,v+13));setEnergy(v=>Math.min(100,v+8));setMessage('رفعت دفاعك واستعدت بعض الصحة.');};
+  const special=()=>{if(ended||energy<50){setMessage('تحتاج إلى 50 طاقة لتنفيذ الحركة الخاصة.');return;}setEnergy(v=>v-50);setEnemyHp(v=>Math.max(0,v-38));setMessage('🔥 '+current.name+' أطلق الحركة الخاصة!');};
+  const enemyTurn=()=>{if(ended)return;setHp(v=>Math.max(0,v-9));setMessage('الخصم ردّ بهجوم مضاد!');};
+  const act=(fn)=>{fn();};
+  const finish=()=>{if(enemyHp<=0){setWins(v=>v+1);setMessage('انتصار! لقد هزمت '+enemyName+'.');}else if(hp<=0)setMessage('هُزمت هذه الجولة. أعد المحاولة!');};
+  const reset=()=>{setHp(100);setEnemyHp(100);setEnergy(35);setRound(v=>v+1);setMessage('جولة جديدة بدأت!');};
+  const switchFighter=(i)=>{setActive(i);setHp(v=>Math.max(v,45));setMessage('دخل '+chosen[i].name+' إلى الحلبة!');};
+  const toggleFighter=(id)=>{if(starterIds.includes(id))return;setSelected(old=>old.includes(id)?old.filter(x=>x!==id):old.length<3?[...old,id]:[...old.slice(1),id]);};
+  const nav=(id)=>setScreen(id);
+  const Header=()=> <View style={[s.header,compact&&s.headerCompact]}><View><Text style={s.brand}>SHADOW <Text style={{color:C.red}}>FIGHTERS</Text></Text><Text style={s.brandSub}>ARENA OF LEGENDS · أبطال الظلام</Text></View><View style={s.headerRight}><Text style={s.coin}>✦ {wins*120+250} </Text><Text style={s.player}>المقاتل · المستوى 1</Text></View></View>;
+  const Nav=()=> <View style={s.nav}>{[['home','الرئيسية'],['roster','المقاتلون'],['story','القصة'],['tournament','البطولات']].map(([id,label])=><Pressable key={id} onPress={()=>nav(id)} style={[s.navItem,screen===id&&s.navActive]}><Text style={[s.navText,screen===id&&s.navTextActive]}>{label}</Text></Pressable>)}</View>;
+  const health=(value,color)=> <View style={s.healthTrack}><View style={[s.healthFill,{width:value+'%',backgroundColor:color}]}/></View>;
+  const fighterCard=(f)=> <Pressable key={f.id} onPress={()=>toggleFighter(f.id)} style={[s.fighterCard,selected.includes(f.id)&&s.fighterSelected]}><View style={s.avatar}><Text style={s.avatarText}>{f.kind==='human'?'⚔':'👾'}</Text></View><Text numberOfLines={1} style={s.fighterName}>{f.name}</Text><Text style={s.fighterMeta}>{f.kind==='human'?'مقاتل بشري':'كائن غير بشري'} · {rarityLabel[f.rarity]}</Text><Text style={s.power}>القوة {f.power}</Text><Text style={s.selectHint}>{starterIds.includes(f.id)?'متاح دائماً':selected.includes(f.id)?'✓ ضمن فريقك':'اختر للفريق'}</Text></Pressable>;
 
-  const attack = () => {
-    if (enemy <= 0 || hp <= 0) return;
-    if (Math.abs(position) > 1) {
-      setMessage('اقترب من العدو أولاً!');
-      return;
-    }
-    const next = Math.max(0, enemy - 15);
-    setEnemy(next);
-    setMessage(next === 0 ? 'انتصرت! ملك البلازما فاز!' : 'ضربة قوية!');
-  };
-
-  const defend = () => {
-    setHp(v => Math.min(100, v + 5));
-    setMessage('استعدت بعض طاقتك!');
-  };
-
-  const move = (v) => {
-    setPosition(p => Math.max(-2, Math.min(2, p + v)));
-    setMessage('تتحرك داخل ساحة المعركة!');
-  };
-
-  const restart = () => {
-    setHp(100);
-    setEnemy(100);
-    setPosition(0);
-    setRound(r => r + 1);
-    setMessage('بدأت جولة جديدة!');
-  };
-
-  return (
-    <View style={s.container}>
-      <Text style={s.logo}>SHADOW</Text>
-      <Text style={s.logoRed}>FIGHTERS</Text>
-      <Text style={s.subtitle}>أبطال الظلام</Text>
-
-      <View style={s.stats}>
-        <View style={s.stat}>
-          <Text style={s.white}>ملك البلازما</Text>
-          <Text style={s.purple}>صحتك: {hp}/100</Text>
-          <View style={s.bar}><View style={[s.fill,{width:hp+'%',backgroundColor:'#a855f7'}]}/></View>
-        </View>
-        <Text style={s.vs}>VS</Text>
-        <View style={s.stat}>
-          <Text style={s.white}>الساموراي</Text>
-          <Text style={s.red}>صحته: {enemy}/100</Text>
-          <View style={s.bar}><View style={[s.fill,{width:enemy+'%',backgroundColor:'#ef4444'}]}/></View>
-        </View>
-      </View>
-
-      <View style={s.arena}>
-        <Text style={s.moon}>🌕</Text>
-        <Text style={s.fighters}>
-          {position < 0 ? '🦹‍♂️      ' : '🦹‍♂️'}
-          {'      '}
-          {position > 0 ? '🥷' : '🥷'}
-        </Text>
-        <Text style={s.ground}>━━━━━━━━━━━━━━━━</Text>
-        <Text style={s.arenaName}>ساحة القمر الأحمر</Text>
-      </View>
-
-      <Text style={s.message}>{message}</Text>
-      <Text style={s.round}>الجولة رقم {round}</Text>
-
-      <View style={s.controls}>
-        <Pressable style={s.move} onPress={() => move(-1)}>
-          <Text style={s.buttonText}>◀</Text>
-        </Pressable>
-        <Pressable style={s.move} onPress={() => move(1)}>
-          <Text style={s.buttonText}>▶</Text>
-        </Pressable>
-      </View>
-
-      <View style={s.controls}>
-        <Pressable style={s.defend} onPress={defend}>
-          <Text style={s.buttonText}>دفاع</Text>
-        </Pressable>
-        <Pressable style={s.attack} onPress={attack}>
-          <Text style={s.buttonText}>هجوم ⚔️</Text>
-        </Pressable>
-      </View>
-
-      {(enemy === 0 || hp === 0) && (
-        <Pressable style={s.restart} onPress={restart}>
-          <Text style={s.buttonText}>جولة جديدة</Text>
-        </Pressable>
-      )}
-
-      <Text style={s.footer}>SHADOW FIGHTERS © 2026</Text>
-    </View>
-  );
+  return <SafeAreaView style={s.root}><StatusBar style="light"/><Header/><Nav/><ScrollView contentContainerStyle={[s.content,compact&&s.contentCompact]}>
+    {screen==='home'&&<><View style={[s.hero,compact&&s.heroCompact]}><View style={s.heroCopy}><Text style={s.kicker}>THE SHADOW WAR BEGINS</Text><Text style={s.heroTitle}>اصنع أسطورتك،{ '\n' }واكسر الظلام.</Text><Text style={s.heroSub}>كوّن فريقك من ثلاثة مقاتلين، طوّر مهاراتك، وواجه توأم الظلال في المعركة الأخيرة.</Text><Action label="ابدأ القتال  ←" onPress={()=>begin('quick')}/></View><View style={s.heroArt}><Text style={s.heroEmoji}>⚔️</Text><Text style={s.heroVs}>VS</Text><Text style={s.heroEmoji}>👹</Text><Text style={s.heroArtCaption}>FINAL DESTINY</Text></View></View><Text style={s.sectionTitle}>اختر طور اللعب</Text><View style={[s.modeRow,compact&&s.modeColumn]}>{modes.map(m=><Pressable key={m.id} onPress={()=>begin(m.id)} style={s.modeCard}><Text style={s.modeIcon}>{m.icon}</Text><Text style={s.modeTitle}>{m.title}</Text><Text style={s.modeSub}>{m.sub}</Text><Text style={s.modeGo}>العب الآن ↗</Text></Pressable>)}</View><Panel style={s.rosterBanner}><View style={{flex:1}}><Text style={s.bannerTitle}>100 مقاتل. أساطير بلا حدود.</Text><Text style={s.muted}>70 مقاتلاً بشرياً و30 كائناً من عوالم الظلام.</Text><Action label="استعرض المقاتلين" kind="secondary" small onPress={()=>nav('roster')}/></View><Text style={s.bannerIcon}>♜</Text></Panel></>}
+    {screen==='roster'&&<><Text style={s.sectionTitle}>قاعة المقاتلين</Text><Text style={s.muted}>اختر حتى ثلاثة مقاتلين لفريقك. ملك البلازما والسموراي متاحان منذ البداية.</Text><View style={s.filterRow}>{[['all','الكل'],['human','البشر'],['monster','الوحوش'],['owned','المتاحون']].map(([id,l])=><Pressable key={id} onPress={()=>setFilter(id)} style={[s.filter,filter===id&&s.filterActive]}><Text style={s.filterText}>{l}</Text></Pressable>)}</View><Panel style={s.teamPanel}><Text style={s.teamTitle}>فريقك · {selected.length}/3</Text><View style={s.teamRow}>{[0,1,2].map(i=><View key={i} style={s.teamSlot}><Text style={s.teamSlotIcon}>{chosen[i]?'⚔':'＋'}</Text><Text numberOfLines={1} style={s.teamSlotName}>{chosen[i]?.name||'خانة فارغة'}</Text></View>)}</View><Action label="القتال بهذا الفريق" onPress={()=>begin('quick')} disabled={!selected.length}/></Panel><View style={s.rosterGrid}>{roster.map(fighterCard)}</View></>}
+    {screen==='fight'&&<><View style={s.fightHeading}><Text style={s.sectionTitle}>الحلبة القتالية</Text><Text style={s.muted}>الجولة {round} · {mode==='story'?'طور القصة':mode==='tournament'?'البطولة':'قتال سريع'}</Text></View><View style={[s.battlePanel,compact&&s.battleCompact]}><View style={s.combatant}><Text style={s.combatAvatar}>🦸</Text><Text style={s.combatName}>{current.name}</Text><Text style={s.combatSmall}>فريق الأبطال</Text>{health(hp,C.cyan)}<Text style={s.hpText}>الصحة {hp}/100</Text></View><View style={s.versus}><Text style={s.versusText}>VS</Text><Text style={s.roundTag}>ROUND {round}</Text></View><View style={s.combatant}><Text style={s.combatAvatar}>👹</Text><Text style={s.combatName}>{enemyName}</Text><Text style={s.combatSmall}>قوى الظلام</Text>{health(enemyHp,C.red)}<Text style={s.hpText}>الصحة {enemyHp}/100</Text></View></View><Panel style={s.arena}><Text style={s.arenaLabel}>ساحة القمر الأحمر</Text><Text style={s.arenaArt}>🌑　⚔️　🔥</Text><Text style={s.battleMessage}>{message}</Text><View style={s.energyLine}><Text style={s.muted}>الطاقة الخاصة</Text><Text style={s.energyValue}>{energy}%</Text></View>{health(energy,C.gold)}</Panel><View style={[s.battleActions,compact&&s.modeColumn]}><Action label="هجوم ⚔" onPress={()=>{attack();}}/><Action label="دفاع 🛡" kind="secondary" onPress={defend}/><Action label="حركة خاصة ✨" kind="danger" onPress={special} disabled={energy<50}/></View><View style={s.switchRow}>{chosen.map((f,i)=><Action key={f.id} label={'تبديل: '+f.name} small kind={active===i?'primary':'secondary'} onPress={()=>switchFighter(i)}/>)}</View>{ended&&<Panel><Text style={s.teamTitle}>{enemyHp===0?'انتصرت في المعركة!':'انتهت الجولة'}</Text><Action label="جولة جديدة" onPress={reset}/></Panel>}<Action label="العودة للرئيسية" kind="secondary" small onPress={()=>nav('home')}/></>}
+    {screen==='story'&&<><Text style={s.sectionTitle}>طور القصة · عهد الظلال</Text><Panel style={s.storyPanel}><Text style={s.storyEyebrow}>CHAPTER 01 · THE AWAKENING</Text><Text style={s.storyTitle}>حين انشقّ الليل</Text><Text style={s.storyText}>استيقظت قوى قديمة تحت القمر الأحمر. ظهرت آثار توأم الظلال، وبدأت الممالك بالسقوط. اجمع فريقك واكتشف حقيقة البوابة السوداء.</Text><View style={s.chapter}><Text style={s.chapterTitle}>الفصل الأول: النداء</Text><Text style={s.muted}>المواجهة الأولى · حارس الظلال</Text><Action label="ابدأ الفصل" onPress={()=>begin('story')}/></View><View style={s.chapter}><Text style={s.chapterTitle}>الفصل الأخير: توأم الظلال</Text><Text style={s.muted}>زعيمان نهائيان · يتطلبان فتح الفصول السابقة</Text><Text style={s.muted}>مغلق حتى إكمال القصة</Text></View></Panel></>}
+    {screen==='tournament'&&<><Text style={s.sectionTitle}>بطولة أبطال الظلام</Text><Panel style={s.storyPanel}><Text style={s.storyEyebrow}>THE CHAMPIONSHIP</Text><Text style={s.storyTitle}>طريق العرش</Text><Text style={s.storyText}>ثلاث مواجهات متتالية تفصل فريقك عن لقب البطولة. كل انتصار يمنحك مكافآت رمزية.</Text><View style={s.tourneyStats}><View><Text style={s.tourneyNum}>{wins}</Text><Text style={s.muted}>انتصاراتك</Text></View><View><Text style={s.tourneyNum}>3</Text><Text style={s.muted}>مواجهات</Text></View><View><Text style={s.tourneyNum}>✦120</Text><Text style={s.muted}>مكافأة الفوز</Text></View></View><Action label="ابدأ البطولة" onPress={()=>begin('tournament')}/></Panel></>}
+  </ScrollView><View style={s.footer}><Text style={s.footerText}>SHADOW FIGHTERS  ·  BUILD YOUR LEGEND</Text><Text style={s.footerText}>نسخة تطوير أولية · © 2026</Text></View></SafeAreaView>;
 }
 
-const s = StyleSheet.create({
-  container:{flex:1,backgroundColor:'#090711',alignItems:'center',justifyContent:'center',padding:18},
-  logo:{color:'#eee0ff',fontSize:39,fontWeight:'900',letterSpacing:5},
-  logoRed:{color:'#ef334e',fontSize:39,fontWeight:'900',letterSpacing:4},
-  subtitle:{color:'#c084fc',fontSize:19,marginBottom:35},
-  stats:{flexDirection:'row',alignItems:'center',width:'100%',gap:8},
-  stat:{flex:1},
-  white:{color:'white',fontWeight:'bold',textAlign:'center'},
-  purple:{color:'#c084fc',textAlign:'center',margin:5},
-  red:{color:'#fb7185',textAlign:'center',margin:5},
-  vs:{color:'white',fontWeight:'900'},
-  bar:{height:12,backgroundColor:'#30283b',borderRadius:8,overflow:'hidden'},
-  fill:{height:12,borderRadius:8},
-  arena:{height:230,width:'100%',backgroundColor:'#21132d',borderColor:'#853b9c',borderWidth:2,borderRadius:18,marginVertical:25,alignItems:'center',justifyContent:'center'},
-  moon:{fontSize:65},
-  fighters:{fontSize:48,marginTop:12},
-  ground:{color:'#a855f7',fontSize:20},
-  arenaName:{color:'#d8b4fe',marginTop:12,fontWeight:'bold'},
-  message:{color:'white',fontSize:17,fontWeight:'bold',marginBottom:8,textAlign:'center'},
-  round:{color:'#aaa',marginBottom:15},
-  controls:{flexDirection:'row',justifyContent:'center',gap:18,marginVertical:7},
-  move:{backgroundColor:'#38234d',padding:17,width:85,alignItems:'center',borderRadius:14},
-  defend:{backgroundColor:'#315477',padding:17,width:120,alignItems:'center',borderRadius:14},
-  attack:{backgroundColor:'#a51f3c',padding:17,width:140,alignItems:'center',borderRadius:14},
-  buttonText:{color:'white',fontSize:19,fontWeight:'900'},
-  restart:{backgroundColor:'#7c3aed',padding:15,borderRadius:12,marginTop:12},
-  footer:{color:'#75667e',fontSize:11,marginTop:22}
+const s=StyleSheet.create({
+ root:{flex:1,backgroundColor:C.bg},header:{height:76,paddingHorizontal:30,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:1,borderColor:C.line},headerCompact:{paddingHorizontal:14,height:65},brand:{fontSize:24,fontWeight:'900',letterSpacing:2,color:C.white},brandSub:{fontSize:9,color:C.muted,letterSpacing:2,marginTop:2},headerRight:{alignItems:'flex-end'},coin:{color:C.gold,fontWeight:'900',fontSize:15},player:{color:C.muted,fontSize:10,marginTop:4},nav:{height:48,flexDirection:'row',justifyContent:'center',gap:8,borderBottomWidth:1,borderColor:C.line},navItem:{paddingHorizontal:18,justifyContent:'center',borderBottomWidth:2,borderColor:'transparent'},navActive:{borderColor:C.gold},navText:{color:C.muted,fontWeight:'700'},navTextActive:{color:C.gold},content:{width:'100%',maxWidth:1120,alignSelf:'center',padding:24,paddingBottom:34},contentCompact:{padding:14},hero:{minHeight:300,backgroundColor:'#141d34',borderWidth:1,borderColor:'#344568',borderRadius:22,padding:32,flexDirection:'row',alignItems:'center',justifyContent:'space-between',overflow:'hidden'},heroCompact:{padding:20,minHeight:280},heroCopy:{flex:1,maxWidth:570},kicker:{color:C.gold,fontSize:11,letterSpacing:3,fontWeight:'900'},heroTitle:{color:C.white,fontSize:compactFont(40),fontWeight:'900',lineHeight:50,marginTop:12},heroSub:{color:'#aab5cd',fontSize:15,lineHeight:25,marginVertical:14,maxWidth:490},heroArt:{width:compact?110:220,alignItems:'center',justifyContent:'center'},heroEmoji:{fontSize:compact?40:74},heroVs:{color:C.red,fontWeight:'900',fontSize:22,marginVertical:4},heroArtCaption:{color:C.gold,fontSize:9,letterSpacing:2,marginTop:10},action:{backgroundColor:C.gold,borderRadius:10,paddingHorizontal:18,paddingVertical:13,alignItems:'center',justifyContent:'center',minWidth:110},actionText:{color:'#15101a',fontWeight:'900',fontSize:14},secondary:{backgroundColor:C.panel2,borderWidth:1,borderColor:'#405071'},danger:{backgroundColor:'#a92c49'},small:{paddingVertical:9,paddingHorizontal:12,minWidth:0,alignSelf:'flex-start',marginTop:10},disabled:{opacity:.4},sectionTitle:{fontSize:25,fontWeight:'900',color:C.white,marginTop:22,marginBottom:12},modeRow:{flexDirection:'row',gap:14},modeColumn:{flexDirection:'column'},modeCard:{flex:1,backgroundColor:C.panel,borderWidth:1,borderColor:C.line,borderRadius:16,padding:19,minHeight:155},modeIcon:{fontSize:27},modeTitle:{color:C.white,fontSize:17,fontWeight:'900',marginTop:10},modeSub:{color:C.muted,fontSize:12,marginTop:5},modeGo:{color:C.gold,fontSize:12,fontWeight:'800',marginTop:14},panel:{backgroundColor:C.panel,borderWidth:1,borderColor:C.line,borderRadius:16,padding:18,marginTop:18},rosterBanner:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},bannerTitle:{color:C.white,fontSize:18,fontWeight:'900',marginBottom:5},muted:{color:C.muted,fontSize:12,lineHeight:20},bannerIcon:{fontSize:48,color:C.gold},filterRow:{flexDirection:'row',gap:8,marginTop:16,flexWrap:'wrap'},filter:{borderWidth:1,borderColor:C.line,borderRadius:20,paddingHorizontal:15,paddingVertical:8},filterActive:{backgroundColor:'#3a2c20',borderColor:C.gold},filterText:{color:C.white,fontWeight:'700',fontSize:12},teamPanel:{marginBottom:16},teamTitle:{color:C.white,fontWeight:'900',fontSize:17},teamRow:{flexDirection:'row',gap:10,marginVertical:14},teamSlot:{flex:1,backgroundColor:C.panel2,borderRadius:10,padding:10,alignItems:'center',minWidth:0},teamSlotIcon:{fontSize:22,color:C.gold},teamSlotName:{color:C.white,fontSize:11,marginTop:5},rosterGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},fighterCard:{width:compact?'48%':'19%',minWidth:compact?130:145,flexGrow:1,backgroundColor:C.panel,borderWidth:1,borderColor:C.line,borderRadius:13,padding:11},fighterSelected:{borderColor:C.gold,backgroundColor:'#202239'},avatar:{height:72,backgroundColor:'#202b43',borderRadius:9,alignItems:'center',justifyContent:'center'},avatarText:{fontSize:35},fighterName:{color:C.white,fontWeight:'900',fontSize:13,marginTop:9},fighterMeta:{color:C.muted,fontSize:10,marginTop:4},power:{color:C.cyan,fontSize:11,fontWeight:'800',marginTop:7},selectHint:{color:C.gold,fontSize:10,marginTop:7},fightHeading:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},battlePanel:{backgroundColor:'#121a2c',borderWidth:1,borderColor:'#344568',borderRadius:18,padding:24,flexDirection:'row',alignItems:'center',justifyContent:'space-around',marginTop:12},battleCompact:{padding:12},combatant:{flex:1,alignItems:'center',maxWidth:280},combatAvatar:{fontSize:compact?43:65},combatName:{color:C.white,fontSize:compact?13:17,fontWeight:'900',marginTop:6},combatSmall:{color:C.muted,fontSize:10,marginVertical:5},healthTrack:{height:9,width:'100%',backgroundColor:'#2a344b',borderRadius:9,overflow:'hidden',marginTop:7},healthFill:{height:9,borderRadius:9},hpText:{color:C.muted,fontSize:10,marginTop:5},versus:{alignItems:'center',paddingHorizontal:12},versusText:{color:C.red,fontSize:28,fontWeight:'900'},roundTag:{color:C.gold,fontSize:9,marginTop:4},arena:{alignItems:'center',padding:16},arenaLabel:{color:C.gold,fontSize:12,fontWeight:'900',letterSpacing:2},arenaArt:{fontSize:36,marginVertical:12},battleMessage:{color:C.white,fontSize:14,fontWeight:'700',textAlign:'center',marginBottom:14},energyLine:{width:'100%',flexDirection:'row',justifyContent:'space-between',marginTop:5},energyValue:{color:C.gold,fontWeight:'900'},battleActions:{flexDirection:'row',justifyContent:'center',gap:12,marginTop:18,flexWrap:'wrap'},switchRow:{flexDirection:'row',gap:8,justifyContent:'center',flexWrap:'wrap',marginTop:14},storyPanel:{padding:26},storyEyebrow:{color:C.gold,fontSize:10,letterSpacing:3,fontWeight:'900'},storyTitle:{color:C.white,fontSize:30,fontWeight:'900',marginTop:12},storyText:{color:'#aab5cd',fontSize:15,lineHeight:26,marginTop:12,maxWidth:700},chapter:{backgroundColor:C.panel2,borderRadius:12,padding:16,marginTop:18},chapterTitle:{color:C.white,fontWeight:'900',fontSize:16},tourneyStats:{flexDirection:'row',justifyContent:'space-around',marginVertical:25},tourneyNum:{fontSize:25,fontWeight:'900',color:C.gold,textAlign:'center'},footer:{borderTopWidth:1,borderColor:C.line,padding:10,flexDirection:'row',justifyContent:'space-between'},footerText:{color:'#65718b',fontSize:9}
 });
+function compactFont(size){return size;}
