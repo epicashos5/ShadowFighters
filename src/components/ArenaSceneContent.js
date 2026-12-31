@@ -1,8 +1,15 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { useArenaFrame } from './useArenaFrame';
 
 function Fighter({ position, rotation = [0, 0, 0], primary, glow, enemy = false }) {
+  const modelRef = useRef(null);
+  useArenaFrame(modelRef, (model, state) => {
+    const t = state.clock.elapsedTime;
+    model.position.y = Math.sin(t * 2.1 + position[0]) * 0.045;
+    model.rotation.y = rotation[1] + Math.sin(t * 0.65 + position[0]) * 0.055;
+  });
   return (
-    <group position={position} rotation={rotation} scale={enemy ? 0.94 : 1}>
+    <group ref={modelRef} position={position} rotation={rotation} scale={enemy ? 0.94 : 1}>
       <mesh position={[0, 1.28, 0]} castShadow>
         <capsuleGeometry args={[0.34, 0.78, 5, 10]} />
         <meshStandardMaterial color={primary} metalness={0.72} roughness={0.28} emissive={glow} emissiveIntensity={0.34} />
